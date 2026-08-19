@@ -660,29 +660,51 @@
 
 <script>
 // ══════════════════════════════════════════════════════
-// PAYTRACK v15.1
-// Fix from v15:
-//   • api() calls to the Apps Script web app are now SERIALIZED
-//     (one in-flight request at a time) via a request queue.
-//     Google Apps Script web apps can behave unreliably —
-//     including intermittent 404s — when several POST requests
-//     are fired in parallel right after each other (this was
-//     happening right after login: getDashboardData + getTodayCalling
-//     used to fire back-to-back). Serializing fixes this.
-//   • Failed requests now auto-retry once (after a short delay)
-//     before showing an error toast — smooths over transient
-//     network/Apps-Script hiccups.
-//   • WEBAPP_URL is now trimmed of stray whitespace/newlines that
-//     can sneak in via copy-paste and silently break the URL.
-//   • doLogin() now goes through the SAME queued api() pipeline
-//     as every other call, instead of its own separate fetch, so
-//     behaviour is 100% consistent between login and data calls.
-//   • Real errors are now also logged to console.error with full
-//     detail (status + response body) for easier debugging.
+// PAYTRACK v15.3
+// v15.3 fix (this update):
+//   • DUPLICATE-SAVE FIX — every "Log Call" now carries a unique
+//     requestId (generated fresh each time the modal opens). The
+//     backend (logCall in Code.gs) remembers processed requestIds
+//     for 30 minutes and returns the ORIGINAL result if the same
+//     request arrives again — so a client-side timeout auto-retry,
+//     or an accidental double-click, can NEVER save the same call
+//     twice or double-deduct a balance.
+//   • SPEED FIX — the backend no longer rewrites the entire
+//     "Today Calling" sheet on every single call log (that sheet
+//     was never read by the app itself — getTodayCalling() always
+//     computes live from "Active Payment"). That rewrite was the
+//     main reason saves could run past the 15s client timeout.
+//     Saves should feel dramatically faster now.
+//   • HONEST FAILURE HANDLING — if logCall() genuinely fails to
+//     get a response back to the client (both attempts time out),
+//     the app no longer just declares "failed" and reverts local
+//     state. It re-fetches fresh data from the server so the UI
+//     reflects ground truth — since the request might well have
+//     saved successfully server-side even though the response
+//     didn't make it back.
+//
+// v15.1 fixes retained (unchanged):
+//   • api() calls fire concurrently with a 15s timeout + 1 fast
+//     retry on failure (no artificial delay).
+//   • WEBAPP_URL is trimmed of stray whitespace/newlines.
+//   • doLogin() goes through the same api() pipeline as everything
+//     else.
+//   • Errors are logged to console.error with full detail.
 // ══════════════════════════════════════════════════════
 
 let WEBAPP_URL = (localStorage.getItem('paytrack_webapp_url')
     || 'https://script.google.com/macros/s/AKfycbw4WKLk2pyHLEqLIwM8qmg5E-ZXFYWvx94Br7SVWt7YDjWPhYs7Ij9n4anMLMsoxGI3/exec').trim();
+
+// ── REQUEST ID GENERATOR ───────────────────────────────
+// v15.3: used to make mutating calls (currently: logCall) idempotent.
+// A fresh id is generated whenever the Log Call modal is opened, and
+// stays fixed for that modal session — even if api() auto-retries
+// internally, the same id is sent both times, so the backend only
+// ever saves it once.
+function _genRequestId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+}
 
 // ── SESSION ────────────────────────────────────────────
 let _currentUser = null;
@@ -855,14 +877,17 @@ function setProgress(p) { _pct = p; document.getElementById('progress-fill').sty
 
 // ══════════════════════════════════════════════════════
 // API
-// v15.2: requests fire CONCURRENTLY again (no serialization queue —
-// that was making every call wait behind the previous one, which is
-// what was making the app feel slow). To stay robust without the
-// speed cost:
+// Requests fire CONCURRENTLY (no serialization queue — that made
+// every call wait behind the previous one and felt slow). To stay
+// robust without the speed cost:
 //   • Each request gets a 15s timeout (AbortController) so a hung
 //     GAS execution fails fast instead of sitting forever.
 //   • On failure, ONE quick retry fires immediately (no artificial
 //     delay) — most GAS hiccups resolve on the very next attempt.
+//   • Mutating calls that include a requestId in their payload
+//     (currently: logCall) are safe to retry — the backend will
+//     recognize the repeat and just return the original result
+//     instead of processing it again. See _genRequestId() above.
 // ══════════════════════════════════════════════════════
 const _API_TIMEOUT_MS = 15000;
 
@@ -892,7 +917,9 @@ async function _doApiCall(action, payload, query, silent, _isRetry) {
         return data;
     } catch(err) {
         const isAbort = err.name === 'AbortError';
-        // One immediate retry for transient failures (no sleep — speed matters)
+        // One immediate retry for transient failures (no sleep — speed matters).
+        // Safe to retry even for mutating calls because logCall's requestId
+        // makes the backend idempotent — a repeat never double-saves.
         if (!_isRetry) return _doApiCall(action, payload, query, silent, true);
         let msg = isAbort ? 'Timeout — server slow ho raha hai' : err.message;
         if (!isAbort && msg.includes('Failed to fetch')) msg = 'CORS/network error. Deploy settings check karo.';
@@ -907,7 +934,7 @@ function _showSwrBadge(id) { const el = document.getElementById(id); if (el) el.
 function _hideSwrBadge(id) { const el = document.getElementById(id); if (el) el.innerHTML = ''; }
 
 // ══════════════════════════════════════════════════════
-// LOGIN — now routed through the same queued api() pipeline
+// LOGIN — routed through the same api() pipeline
 // ══════════════════════════════════════════════════════
 async function doLogin() {
     const emailEl = document.getElementById('login-email');
@@ -1710,6 +1737,9 @@ function openCallModal(dc, name, loc, inv, bal) {
     btn.disabled = false; btn.innerHTML = 'Save Call Log';
     const m = document.getElementById('modal-call');
     m.dataset.inv = inv; m.dataset.name = name; m.dataset.loc = loc; m.dataset.bal = bal||0;
+    // v15: fresh idempotency key for this modal session — sent with the
+    // save so a client-side retry or double-click can never duplicate it.
+    m.dataset.reqId = _genRequestId();
     openModal('modal-call');
 }
 
@@ -1727,6 +1757,7 @@ async function submitLogCall() {
         adjustment:        v('c-adj') || 0,
         adjustmentRemarks: v('c-adjr'),
         loggedBy:          _currentUser ? _currentUser.email : 'unknown',
+        requestId:         m.dataset.reqId,   // v15: idempotency key
     };
     const bal = parseFloat(m.dataset.bal) || 0;
     const amt = parseFloat(p.amountReceived) || 0;
@@ -1769,6 +1800,11 @@ async function submitLogCall() {
     AppData.dashboard = null;
 
     toast('📤 Saving call log...', 'info');
+    // v15: requestId travels with this call. If api()'s internal retry
+    // fires (transient network hiccup), the backend sees the SAME
+    // requestId both times and only saves once — see logCall() in
+    // Code.gs. This is what makes it safe to just retry instead of
+    // guessing whether the first attempt actually landed.
     const res = await api('logCall', p, undefined, true);
     if (res) {
         toast('✅ Call logged successfully!', 'success');
@@ -1780,6 +1816,14 @@ async function submitLogCall() {
             if (AppData.history) renderCollection(AppData.history);
         }
     } else {
+        // v15: Both attempts failed to return a response — but because
+        // logCall() is idempotent, the save may well have gone through
+        // on the server anyway (e.g. response got lost on the way back).
+        // So instead of blindly declaring "failed" and reverting local
+        // state (which used to risk telling the user to save again and
+        // create a genuine duplicate with a NEW requestId), roll back
+        // the optimistic UI edits and pull fresh ground-truth from the
+        // server to show what's actually true.
         AppState.sessionCallCounts[invoiceNo] = Math.max(0, (AppState.sessionCallCounts[invoiceNo]||1)-1);
         if (AppData.history) AppData.history.shift();
         if (AppIndex.invoiceHistory) {
@@ -1787,7 +1831,15 @@ async function submitLogCall() {
             const arr = AppIndex.invoiceHistory.get(compKey);
             if (arr && arr.length) arr.shift();
         }
-        toast('⚠️ Save failed — please try again', 'error');
+        toast('⚠️ Connection slow — confirming actual status...', 'info');
+        AppData.dashboard = null; AppData.activeAll = null; AppData.today = null; AppData.history = null;
+        AppIndex.invoiceHistory = null; AppIndex.dealerHistory = null; AppIndex.built = false;
+        if (AppState.currentPage === 'active')     await loadActive(true);
+        else if (AppState.currentPage === 'today') await loadToday(true);
+        else if (AppState.currentPage === 'history')    await loadHistory(true);
+        else if (AppState.currentPage === 'collection') await loadCollection(true);
+        await loadDashboard(true);
+        toast('↺ Status confirmed — check kar lo, agar log mil gaya ho to dubara mat bharna', 'info');
     }
 }
 

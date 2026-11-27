@@ -2182,8 +2182,8 @@ async function openRemarksModal(invoiceNo, customerName, dealerCode, balance) {
 function _renderRemarksOldBar(state) {
     const bar = document.getElementById('remarks-modal-oldbar');
     if (!bar) return;
-    const billBtn  = `<button class="btn btn-outline btn-sm" onclick="loadOldRemarks('bill')">🕘 Is Bill ki Puri History</button>`;
-    const partyBtn = `<button class="btn btn-ghost btn-sm" onclick="loadOldRemarks('party')">👤 Party ki Sabhi Bills</button>`;
+    const billBtn  = `<button class="btn btn-outline btn-sm" onclick="loadOldRemarks('bill')">🕘 Overall bill History</button>`;
+    const partyBtn = `<button class="btn btn-ghost btn-sm" onclick="loadOldRemarks('party')">👤 overall Party History</button>`;
     const recentBtn = `<button class="btn btn-ghost btn-sm" onclick="showRecentRemarks()">← Recent</button>`;
     const spin = '<span class="btn-spinner" style="border-color:rgba(67,97,238,.3);border-top-color:var(--blue)"></span>';
     if (state === 'recent') {
@@ -2192,9 +2192,9 @@ function _renderRemarksOldBar(state) {
     } else if (state === 'loading-bill' || state === 'loading-party') {
         bar.innerHTML = `${spin}<span>${state === 'loading-bill' ? 'Is bill' : 'Is party'} ki puri history load ho rahi hai...</span>`;
     } else if (state === 'bill') {
-        bar.innerHTML = `<span style="flex:1;min-width:200px;color:var(--green);font-weight:600">✅ Is bill ki puri history (full sheet se)</span>${partyBtn}${recentBtn}`;
+        bar.innerHTML = `<span style="flex:1;min-width:200px;color:var(--green);font-weight:600">✅ This bill (Overall Sheet Data)</span>${partyBtn}${recentBtn}`;
     } else if (state === 'party') {
-        bar.innerHTML = `<span style="flex:1;min-width:200px;color:var(--purple);font-weight:600">👤 Party ki sabhi bills ki history (full sheet se)</span>${billBtn}${recentBtn}`;
+        bar.innerHTML = `<span style="flex:1;min-width:200px;color:var(--purple);font-weight:600">👤 Party overall bills (Overall Sheet Data)</span>${billBtn}${recentBtn}`;
     }
 }
 

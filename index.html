@@ -253,6 +253,17 @@
         .s-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
         .s-chip .lbl { color: var(--text-muted); }
         .s-chip .val { font-weight: 700; color: var(--text-primary); margin-left: 2px; }
+        /* v17: clickable priority chips (Today / Pending / Upcoming) */
+        .s-chip.clickable { cursor: pointer; transition: all .15s; font-family: inherit; }
+        .s-chip.clickable:hover { border-color: var(--blue); }
+        .s-chip.clickable.active { background: var(--navy); border-color: var(--navy); }
+        .s-chip.clickable.active .lbl, .s-chip.clickable.active .val { color: #fff; }
+        /* v17: old history */
+        .old-hist-input { font-family: inherit; font-size: 12.5px; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); outline: none; width: 190px; }
+        .old-hist-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(67,97,238,.10); }
+        .old-hist-banner { display: none; align-items: center; gap: 10px; padding: 10px 20px; background: var(--purple-bg); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--purple); font-weight: 600; flex-wrap: wrap; }
+        .old-hist-banner.show { display: flex; }
+        .remarks-oldbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; margin-bottom: 12px; background: var(--bg); border: 1px dashed var(--border-dark); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-muted); }
 
         /* ── COLLECTION ────────────────────────── */
         .coll-date-header { display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: linear-gradient(135deg, var(--navy), #1a2744); color: #F0F4FF; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
@@ -317,7 +328,7 @@
             </button>
         </div>
     </div>
-    <div class="login-footer-txt">PayTrack v16 &nbsp;·&nbsp; © 2026 Tarun Paint Co.</div>
+    <div class="login-footer-txt">PayTrack v17 &nbsp;·&nbsp; © 2026 Tarun Paint Co.</div>
 </div>
 
 <div class="progress-bar-wrap" id="progress-bar"><div class="progress-bar-fill" id="progress-fill"></div></div>
@@ -353,7 +364,7 @@
         <button class="nav-btn" onclick="openModal('modal-settings')"><span class="nav-icon">⚙️</span> Settings</button>
     </nav>
     <div class="sidebar-footer">
-        <span class="sidebar-footer-txt">PayTrack v16 &nbsp;·&nbsp; © 2026</span>
+        <span class="sidebar-footer-txt">PayTrack v17 &nbsp;·&nbsp; © 2026</span>
     </div>
 </aside>
 
@@ -459,6 +470,7 @@
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
                 <button class="ftab active" id="tab-today-calling" onclick="setTodayFilter('today',this)">📞 Today Calling <span id="today-count-badge" style="background:var(--blue);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:4px">0</span></button>
                 <button class="ftab" id="tab-pending-calling" onclick="setTodayFilter('pending',this)">⏳ Pending <span id="pending-count-badge" style="background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:4px">0</span></button>
+                <button class="ftab" id="tab-upcoming-calling" onclick="setTodayFilter('upcoming',this)" title="Within Credit — agle 5 din me due hone wale bills">📅 Upcoming Due (5d) <span id="upcoming-count-badge" style="background:var(--green);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:4px">0</span></button>
                 <div class="summary-chips" id="today-chips"></div>
             </div>
             <div class="call-list" id="call-list-container"></div>
@@ -519,9 +531,16 @@
             <div class="card">
                 <div class="card-head">
                     <span class="card-title">Call History</span>
+                    <span id="history-total-info" style="font-size:12px;color:var(--text-muted);font-weight:500"></span>
                     <span id="history-swr-badge"></span>
-                    <button class="btn btn-ghost btn-sm" onclick="loadHistory(true)" style="margin-left:auto">↺ Refresh</button>
+                    <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                        <input type="text" id="old-hist-q" class="old-hist-input" placeholder="Invoice No. / Dealer Code"
+                            onkeydown="if(event.key==='Enter')loadOldHistoryTab()">
+                        <button class="btn btn-outline btn-sm" id="btn-old-hist" onclick="loadOldHistoryTab()">🕘 Old History</button>
+                        <button class="btn btn-ghost btn-sm" onclick="loadHistory(true)">↺ Refresh</button>
+                    </div>
                 </div>
+                <div class="old-hist-banner" id="old-hist-banner"></div>
                 <div class="tbl-wrap"><table>
                     <thead><tr><th>#</th><th>Date & Time</th><th>Customer</th><th>Invoice</th><th>Amount Recd.</th><th>Scheduled For</th><th>Next Follow-up</th><th>Remarks</th><th>ADJ.</th><th>ADJ. Remarks</th></tr></thead>
                     <tbody id="tbl-history"></tbody>
@@ -604,6 +623,7 @@
         </div>
         <div class="modal-body" style="padding:16px 20px">
             <div id="remarks-modal-stats" style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap"></div>
+            <div class="remarks-oldbar" id="remarks-modal-oldbar"></div>
             <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">Call History</div>
             <div id="remarks-modal-timeline" style="max-height:460px;overflow-y:auto"></div>
         </div>
@@ -642,8 +662,21 @@
 
 <script>
 // ══════════════════════════════════════════════════════
-// PAYTRACK v16
-// v16 CHANGES (this update):
+// PAYTRACK v17
+// v17 CHANGES (this update):
+//   • TODAY'S CALLING → 3rd tab "📅 Upcoming Due (5d)": Within Credit
+//     bills due in the next 5 days (backend action getUpcomingDue), so
+//     parties can be informed BEFORE the bill is due.
+//   • PRIORITY CHIPS ARE CLICKABLE (Critical / High / Medium / Normal /
+//     Reminder) on all 3 tabs — click = sirf us priority ka data,
+//     same chip dobara click ya "All" = sara data.
+//   • CALL HISTORY shows "latest 500 of N total remarks" + an
+//     "🕘 Old History" lookup (Invoice No. / Dealer Code) that loads
+//     the FULL history of just that bill / party — never everyone's.
+//   • REMARKS MODAL → "Is Bill ki Puri History" / "Party ki Sabhi
+//     Bills" buttons load older remarks on demand for that bill/party.
+//
+// v16 CHANGES:
 //   • ARCHIVES TAB REMOVED FROM THE WEB APP — no nav entry, no
 //     page, no API calls of any kind related to archives. The
 //     underlying archivePaidInvoices() job in Code.gs is untouched
@@ -706,6 +739,7 @@ function _genRequestId() {
 // stale (>20 min), or the user explicitly asks for a refresh.
 // ══════════════════════════════════════════════════════
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes — matches backend cache window
+const LS_KEYS = ['dashboard','today','active','history','upcoming','history_total'];
 
 function _lsGet(key) {
     try {
@@ -730,6 +764,17 @@ function _hydrateFromLocalCache() {
     const tdy  = _lsGet('today');     if (tdy)  AppData.today     = tdy.data;
     const act  = _lsGet('active');    if (act)  AppData.activeAll = act.data;
     const hist = _lsGet('history');   if (hist) { AppData.history = hist.data; _buildHistoryIndex(hist.data); }
+    const upc  = _lsGet('upcoming');  if (upc)  AppData.upcoming  = upc.data;
+    const htot = _lsGet('history_total'); if (htot && typeof htot.data === 'number') AppData.historyTotal = htot.data;
+}
+
+// v17: single place that stores a getCallingHistory response
+// (recent 500 rows + total remarks count) in memory + localStorage.
+function _applyHistoryResponse(res) {
+    AppData.history = res.data;
+    _buildHistoryIndex(res.data);
+    _lsSet('history', res.data);
+    if (typeof res.totalAll === 'number') { AppData.historyTotal = res.totalAll; _lsSet('history_total', res.totalAll); }
 }
 
 // ── SESSION ────────────────────────────────────────────
@@ -760,7 +805,7 @@ function _renderUserBadge(user) {
 function logoutUser() {
     if (!confirm('Logout karna chahte ho?')) return;
     if (_autoSyncTimer) { clearInterval(_autoSyncTimer); _autoSyncTimer = null; }
-    ['dashboard','today','active','history'].forEach(_lsInvalidate);
+    LS_KEYS.forEach(_lsInvalidate);
     _clearSession(); location.reload();
 }
 
@@ -770,6 +815,8 @@ function logoutUser() {
 const AppData = {
     dashboard: null, today: null, active: null,
     activeAll: null, history: null,
+    upcoming: null,       // v17: Within Credit, due in next 5 days
+    historyTotal: null,   // v17: total remarks in Calling Sheet
 };
 
 const AppIndex = {
@@ -821,6 +868,11 @@ const AppState = {
     activeSalesPersonFilter: '',  // v15: sales person filter
     activeSortField: null,        // v15: 'dealer' | 'balance'
     activeSortDir: null,          // v15: 'asc' | 'desc'
+    todayPriorityFilter: '',      // v17: '' = all, else Critical/High/...
+    todaySearchQuery: '',         // v17
+    historySearchQuery: '',       // v17
+    oldHist: null,                // v17: { label, data } when Old History view is on
+    remarksCtx: null,             // v17: { invoiceNo, customerName, dealerCode, balance, token }
 };
 
 const PAGE_SIZE = { active: 100, history: 50 };
@@ -852,7 +904,7 @@ function saveSettingsUrl() {
     if (isChanged) {
         Object.keys(AppData).forEach(k => AppData[k] = null);
         AppIndex.invoiceHistory = null; AppIndex.dealerHistory = null; AppIndex.built = false;
-        ['dashboard','today','active','history'].forEach(_lsInvalidate);
+        LS_KEYS.forEach(_lsInvalidate);
         toast('✅ URL saved! Reconnecting...', 'success');
         setTimeout(() => loadDashboard(true), 300);
     } else { toast('URL same hai — koi change nahi', 'info'); }
@@ -984,17 +1036,15 @@ async function _runAutoSync() {
     if (AppData.dashboard) _bgRefreshDashboard();
     if (AppData.today) {
         const r = await api('getTodayCalling', null, null, true);
-        if (r) { AppData.today = r.data; _lsSet('today', r.data); if (AppState.currentPage === 'today') renderToday(r.data); }
+        if (r) { AppData.today = r.data; _lsSet('today', r.data); if (AppState.currentPage === 'today') renderToday(); }
     }
+    if (AppData.upcoming) _fetchUpcoming();
     if (AppData.activeAll) _bgRefreshActive();
     if (AppData.history) {
         const r = await api('getCallingHistory', { page:1, pageSize:5000 }, null, true);
         if (r) {
-            AppData.history = r.data; _buildHistoryIndex(r.data); _lsSet('history', r.data);
-            if (AppState.currentPage === 'history') {
-                const ps = PAGE_SIZE.history;
-                renderHistoryRows(r.data.slice(0,ps), { page:1, pageSize:ps, total:r.data.length, totalPages:Math.ceil(r.data.length/ps) });
-            }
+            _applyHistoryResponse(r);
+            if (AppState.currentPage === 'history') renderHistoryView(AppState.historyPage);
             if (AppState.currentPage === 'collection') renderCollection(r.data);
         }
     }
@@ -1068,7 +1118,9 @@ async function hardRefresh() {
     AppState.sessionCallCounts = {}; AppState.lastCallMap = {};
     AppState.activeSearchQuery = '';
     AppState.activeSalesPersonFilter = ''; AppState.activeSortField = null; AppState.activeSortDir = null;
-    ['dashboard','today','active','history'].forEach(_lsInvalidate);
+    AppState.todayPriorityFilter = ''; AppState.todaySearchQuery = '';
+    AppState.historySearchQuery = ''; AppState.oldHist = null; AppState.historyPage = 1;
+    LS_KEYS.forEach(_lsInvalidate);
     await api('clearCache', null, null, true);
     toast('Cache cleared! Refreshing...', 'info');
     nav(AppState.currentPage, true);
@@ -1198,48 +1250,107 @@ function _sortTodayRecords(records) {
     });
 }
 
+// v17: Upcoming tab — nearest due date first, then name
+function _sortUpcomingRecords(records) {
+    return records.slice().sort((a, b) => {
+        const da = typeof a.daysToDue === 'number' ? a.daysToDue : -(a.overdueDays || 0);
+        const db = typeof b.daysToDue === 'number' ? b.daysToDue : -(b.overdueDays || 0);
+        if (da !== db) return da - db;
+        return String(a['Customer Name']||'').localeCompare(String(b['Customer Name']||''), 'en', { sensitivity:'base' });
+    });
+}
+
+// v17: one place that works out what each tab + priority chip shows
+function _computeTodayView() {
+    const q = AppState.todaySearchQuery;
+    const prep = arr => (arr || []).filter(r => (parseFloat(r['Balance']) || 0) > 0 &&
+        (!q || matchQ(q, r['Customer Name'], r['Invoice No.'], r['Dealer Code'], r['Dealer Ph. No.'])));
+    const { todayRecs, pendingRecs } = _categorizeTodayRecords(prep(AppData.today));
+    const sortedToday    = _sortTodayRecords(todayRecs);
+    const sortedPending  = _sortTodayRecords(pendingRecs);
+    const sortedUpcoming = _sortUpcomingRecords(prep(AppData.upcoming));
+    const tab = AppState.todayFilter;
+    const tabList = tab === 'pending' ? sortedPending : tab === 'upcoming' ? sortedUpcoming : sortedToday;
+    const pf = AppState.todayPriorityFilter;
+    const visible = pf ? tabList.filter(r => (r.priority || 'Normal') === pf) : tabList;
+    return { sortedToday, sortedPending, sortedUpcoming, tabList, visible };
+}
+
+function _setTodayBadges(view) {
+    document.getElementById('badge-today').textContent          = view.sortedToday.length;
+    document.getElementById('today-count-badge').textContent    = view.sortedToday.length;
+    document.getElementById('pending-count-badge').textContent  = view.sortedPending.length;
+    document.getElementById('upcoming-count-badge').textContent = AppData.upcoming ? view.sortedUpcoming.length : '…';
+}
+
 function setTodayFilter(f, el) {
     AppState.todayFilter = f;
-    document.querySelectorAll('#tab-today-calling,#tab-pending-calling').forEach(b => b.classList.remove('active'));
+    AppState.todayPriorityFilter = '';   // fresh tab → show all priorities
+    document.querySelectorAll('#tab-today-calling,#tab-pending-calling,#tab-upcoming-calling').forEach(b => b.classList.remove('active'));
     if (el) el.classList.add('active');
-    if (AppData.today) renderToday(AppData.today);
+    if (f === 'upcoming' && !AppData.upcoming) _fetchUpcoming();
+    renderToday();
+}
+
+// v17: chip click → only that priority; same chip again (or "All") → everything
+function setTodayPriority(p) {
+    AppState.todayPriorityFilter = (!p || AppState.todayPriorityFilter === p) ? '' : p;
+    renderToday();
+}
+
+let _upcomingLoading = false;
+async function _fetchUpcoming() {
+    if (_upcomingLoading) return null;
+    _upcomingLoading = true;
+    const r = await api('getUpcomingDue', null, null, true);
+    _upcomingLoading = false;
+    if (r) {
+        AppData.upcoming = r.data; _lsSet('upcoming', r.data);
+        if (AppState.currentPage === 'today') renderToday();
+    } else if (AppState.currentPage === 'today' && AppState.todayFilter === 'upcoming' && !AppData.upcoming) {
+        document.getElementById('call-list-container').innerHTML = `<div class="card"><div class="empty-state"><span class="icon">⚠️</span><p>Upcoming data load nahi hua — Code.gs v17 deploy kiya hai? <button class="btn btn-outline btn-sm" onclick="_fetchUpcoming()">↺ Retry</button></p></div></div>`;
+    }
+    return r;
 }
 
 async function loadToday(force) {
+    if (force || !AppData.upcoming || !_lsFresh('upcoming')) _fetchUpcoming();
     if (!force && AppData.today) {
-        renderToday(AppData.today);
+        renderToday();
         if (!_lsFresh('today')) {
-            api('getTodayCalling', null, null, true).then(r => { if (r) { AppData.today = r.data; _lsSet('today', r.data); if (AppState.currentPage === 'today') renderToday(r.data); } });
+            api('getTodayCalling', null, null, true).then(r => { if (r) { AppData.today = r.data; _lsSet('today', r.data); if (AppState.currentPage === 'today') renderToday(); } });
         }
         return;
     }
-    document.getElementById('call-list-container').innerHTML = '<div class="card"><div class="card-body">' + Array(4).fill('<div class="sk sk-row" style="margin:6px 0"></div>').join('') + '</div></div>';
+    if (AppState.todayFilter !== 'upcoming' || !AppData.upcoming)
+        document.getElementById('call-list-container').innerHTML = '<div class="card"><div class="card-body">' + Array(4).fill('<div class="sk sk-row" style="margin:6px 0"></div>').join('') + '</div></div>';
     const res = await api('getTodayCalling');
     if (!res) return;
     AppData.today = res.data;
     _lsSet('today', res.data);
-    renderToday(res.data);
+    renderToday();
 }
 
-function renderToday(records) {
-    const { todayRecs, pendingRecs } = _categorizeTodayRecords(records);
-    const sortedToday   = _sortTodayRecords(todayRecs);
-    const sortedPending = _sortTodayRecords(pendingRecs);
-    document.getElementById('badge-today').textContent         = sortedToday.length;
-    document.getElementById('today-count-badge').textContent   = sortedToday.length;
-    document.getElementById('pending-count-badge').textContent = sortedPending.length;
-    const filtered = AppState.todayFilter === 'pending' ? sortedPending : sortedToday;
-    const counts = { Critical:0, High:0, Medium:0, Normal:0, Reminder:0 };
-    filtered.forEach(r => { if (r.priority in counts) counts[r.priority]++; });
-    const chipColors = { Critical:'var(--red)', High:'var(--orange)', Medium:'var(--yellow)', Normal:'var(--green)', Reminder:'var(--blue)' };
-    document.getElementById('today-chips').innerHTML = Object.entries(counts).filter(([,c]) => c > 0)
-        .map(([p,c]) => `<div class="s-chip"><div class="s-dot" style="background:${chipColors[p]}"></div><span class="lbl">${p}</span><span class="val">${c}</span></div>`).join('');
+function renderToday() {
+    const view = _computeTodayView();
+    _setTodayBadges(view);
+    _updateChips(view.tabList);
     const container = document.getElementById('call-list-container');
-    if (!filtered.length) {
-        container.innerHTML = `<div class="card"><div class="empty-state"><span class="icon">🎉</span><p>${AppState.todayFilter==='pending'?'No pending calls!':'No calls for today!'}</p></div></div>`;
+    const tab = AppState.todayFilter;
+    if (tab === 'upcoming' && !AppData.upcoming) {
+        container.innerHTML = '<div class="card"><div class="card-body">' + Array(4).fill('<div class="sk sk-row" style="margin:6px 0"></div>').join('') + '</div></div>';
         return;
     }
-    container.innerHTML = filtered.map(r => _buildCallCardHTML(r)).join('');
+    if (!view.visible.length) {
+        const pf = AppState.todayPriorityFilter;
+        const msg = pf ? `Is tab me koi ${pf} record nahi`
+                  : tab === 'pending'  ? 'No pending calls!'
+                  : tab === 'upcoming' ? 'Agle 5 din me koi bill due nahi!'
+                  : 'No calls for today!';
+        container.innerHTML = `<div class="card"><div class="empty-state"><span class="icon">🎉</span><p>${msg}</p></div></div>`;
+        return;
+    }
+    container.innerHTML = view.visible.map(r => _buildCallCardHTML(r)).join('');
 }
 
 function _buildCallCardHTML(r) {
@@ -1252,7 +1363,10 @@ function _buildCallCardHTML(r) {
     const fupStr    = _parseDateToStr(r['Next Follow-up']);
     const fupLabel  = r['Next Follow-up'] ? `<span style="color:${fupStr===_todayStr?'var(--blue)':'var(--text-muted)'}">📅 Follow-up: ${r['Next Follow-up']}</span>` : '';
     const od = typeof r.overdueDays === 'number' ? r.overdueDays : (r.dueDays || 0);
-    return `<div class="call-card priority-${prio.toLowerCase()}" data-inv="${esc(r['Invoice No.'])}">
+    const dueHtml = od < 0
+        ? `<span>⏳ Due in: <strong style="color:var(--yellow)">${-od}d</strong></span><span>📆 Due Date: <strong>${r['Payment Due Date']||'—'}</strong></span>`
+        : `<span>⏳ Due: <strong style="color:${od>0?'var(--red)':'var(--green)'}">${od}d</strong></span>`;
+    return `<div class="call-card priority-${prio.toLowerCase()}" data-inv="${esc(r['Invoice No.'])}" data-dc="${esc(r['Dealer Code'])}">
       <div class="call-avatar" style="background:${iconBg[prio]||'var(--bg)'}">${icons[prio]||'📞'}</div>
       <div class="call-info">
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -1270,7 +1384,7 @@ function _buildCallCardHTML(r) {
           ${fupLabel}
         </div>
         <div style="margin-top:6px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap">
-          <span>⏳ Due: <strong style="color:${od>0?'var(--red)':'var(--green)'}">${od}d</strong></span>
+          ${dueHtml}
           <span>📍 ${r['Location']||'—'}</span>
           ${r['Dealer Type']?`<span>🏷️ ${r['Dealer Type']}</span>`:''}
           <span>👤 ${r['Sales Person']||'—'}</span>
@@ -1285,60 +1399,71 @@ function _buildCallCardHTML(r) {
     </div>`;
 }
 
-// ── In-place card update ───────────────────────────────
-function _updateCardInPlace(invoiceNo, payload) {
+// ── v17: apply a logged call to Today + Upcoming data (any page) ──
+function _applyCallToTodayData(invoiceNo, dealerCode, payload) {
+    const amtPaid = parseFloat(payload.amountReceived) || 0;
+    const adjPaid = parseFloat(payload.adjustment) || 0;
+    const nowStr  = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    [AppData.today, AppData.upcoming].forEach(list => {
+        if (!list) return;
+        const rec = list.find(r => r['Invoice No.'] === invoiceNo && r['Dealer Code'] === dealerCode)
+                 || list.find(r => r['Invoice No.'] === invoiceNo);
+        if (!rec) return;
+        rec['Balance'] = Math.max(0, (rec['Balance'] || 0) - amtPaid - adjPaid);
+        if (payload.followUpDate) rec['Next Follow-up'] = payload.followUpDate;
+        rec['Last Remarks']   = payload.remarks;
+        rec['Last Call Date'] = nowStr;
+    });
+}
+
+function _findCallCardEl(invoiceNo, dealerCode) {
+    return document.querySelector(`.call-card[data-inv="${CSS.escape(invoiceNo)}"][data-dc="${CSS.escape(dealerCode)}"]`)
+        || document.querySelector(`.call-card[data-inv="${CSS.escape(invoiceNo)}"]`);
+}
+
+// ── In-place card update (Today page) ─────────────────
+function _updateCardInPlace(invoiceNo, dealerCode, payload) {
+    if (!AppData.today && !AppData.upcoming) return;
     const newFupStr = _parseDateToStr(payload.followUpDate);
-    const amtPaid   = parseFloat(payload.amountReceived) || 0;
-    const adjPaid   = parseFloat(payload.adjustment) || 0;
-    if (AppData.today) {
-        const rec = AppData.today.find(r => r['Invoice No.'] === invoiceNo);
-        if (rec) {
-            rec['Balance'] = Math.max(0, (rec['Balance'] || 0) - amtPaid - adjPaid);
-            if (payload.followUpDate) rec['Next Follow-up'] = payload.followUpDate;
-            rec['Last Remarks']   = payload.remarks;
-            rec['Last Call Date'] = new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-        }
-    }
-    if (!AppData.today) return;
-    const { todayRecs, pendingRecs } = _categorizeTodayRecords(AppData.today);
-    const sortedToday   = _sortTodayRecords(todayRecs);
-    const sortedPending = _sortTodayRecords(pendingRecs);
-    document.getElementById('badge-today').textContent         = sortedToday.length;
-    document.getElementById('today-count-badge').textContent   = sortedToday.length;
-    document.getElementById('pending-count-badge').textContent = sortedPending.length;
-    const currentFiltered = AppState.todayFilter === 'pending' ? sortedPending : sortedToday;
-    const stillInTab = currentFiltered.some(r => r['Invoice No.'] === invoiceNo);
-    if (stillInTab) {
-        const cardEl = document.querySelector(`.call-card[data-inv="${CSS.escape(invoiceNo)}"]`);
+    const view = _computeTodayView();
+    _setTodayBadges(view);
+    const rec = view.visible.find(r => r['Invoice No.'] === invoiceNo && r['Dealer Code'] === dealerCode);
+    const cardEl = _findCallCardEl(invoiceNo, dealerCode);
+    if (rec) {
         if (cardEl) {
-            const rec = AppData.today.find(r => r['Invoice No.'] === invoiceNo);
-            if (rec) {
-                const temp = document.createElement('div');
-                temp.innerHTML = _buildCallCardHTML(rec);
-                const newCard = temp.firstElementChild;
-                newCard.classList.add('flash-update');
-                cardEl.replaceWith(newCard);
-            }
+            const temp = document.createElement('div');
+            temp.innerHTML = _buildCallCardHTML(rec);
+            const newCard = temp.firstElementChild;
+            newCard.classList.add('flash-update');
+            cardEl.replaceWith(newCard);
         }
     } else {
-        const cardEl = document.querySelector(`.call-card[data-inv="${CSS.escape(invoiceNo)}"]`);
         if (cardEl) {
             cardEl.style.transition = 'opacity 0.3s, transform 0.3s';
             cardEl.style.opacity = '0'; cardEl.style.transform = 'translateX(20px)';
-            setTimeout(() => { cardEl.remove(); _updateChips(currentFiltered); }, 320);
+            setTimeout(() => {
+                cardEl.remove();
+                if (!document.querySelector('#call-list-container .call-card')) renderToday();
+            }, 320);
         }
-        if (newFupStr === _todayStr) toast('Record aaj ke Today Calling mein move ho gaya ✅', 'info');
-        else if (!newFupStr || newFupStr < _todayStr) toast('Record Pending mein hai — follow-up set karo', 'info');
+        if (AppState.todayFilter !== 'upcoming') {
+            if (newFupStr === _todayStr) toast('Record aaj ke Today Calling mein move ho gaya ✅', 'info');
+            else if (!newFupStr || newFupStr < _todayStr) toast('Record Pending mein hai — follow-up set karo', 'info');
+        }
     }
-    _updateChips(currentFiltered);
+    _updateChips(view.tabList);
 }
 
+// v17: chips are now clickable filters. Counts always come from the full
+// tab list, so you can see every priority even while one is selected.
 function _updateChips(records) {
     const counts = { Critical:0, High:0, Medium:0, Normal:0, Reminder:0 };
     records.forEach(r => { if (r.priority in counts) counts[r.priority]++; });
     const chipColors = { Critical:'var(--red)', High:'var(--orange)', Medium:'var(--yellow)', Normal:'var(--green)', Reminder:'var(--blue)' };
-    document.getElementById('today-chips').innerHTML = Object.entries(counts).filter(([,c]) => c > 0)
-        .map(([p,c]) => `<div class="s-chip"><div class="s-dot" style="background:${chipColors[p]}"></div><span class="lbl">${p}</span><span class="val">${c}</span></div>`).join('');
+    const pf = AppState.todayPriorityFilter;
+    const allChip = `<button class="s-chip clickable ${!pf?'active':''}" onclick="setTodayPriority('')" title="Sara data dikhao"><span class="lbl">All</span><span class="val">${records.length}</span></button>`;
+    document.getElementById('today-chips').innerHTML = allChip + Object.entries(counts).filter(([p,c]) => c > 0 || p === pf)
+        .map(([p,c]) => `<button class="s-chip clickable ${pf===p?'active':''}" onclick="setTodayPriority('${p}')" title="Sirf ${p} dikhao (dobara click = sab)"><div class="s-dot" style="background:${chipColors[p]}"></div><span class="lbl">${p}</span><span class="val">${c}</span></button>`).join('');
 }
 
 // ══════════════════════════════════════════════════════
@@ -1383,7 +1508,7 @@ async function _preloadHistory() {
     _historyPreloading = true;
     const res = await api('getCallingHistory', { page:1, pageSize:5000 }, null, true);
     _historyPreloading = false;
-    if (res) { AppData.history = res.data; _buildHistoryIndex(res.data); _lsSet('history', res.data); }
+    if (res) _applyHistoryResponse(res);
 }
 
 function filterActive(f, el) {
@@ -1524,7 +1649,7 @@ async function loadCollection(force) {
         if (!_lsFresh('history')) {
             api('getCallingHistory', {page:1, pageSize:5000}, null, true).then(r => {
                 if (r) {
-                    AppData.history = r.data; _buildHistoryIndex(r.data); _lsSet('history', r.data);
+                    _applyHistoryResponse(r);
                     if (AppState.currentPage === 'collection') renderCollection(r.data);
                 }
             });
@@ -1534,9 +1659,7 @@ async function loadCollection(force) {
     container.innerHTML = '<div class="card"><div class="card-body">' + Array(5).fill('<div class="sk sk-row" style="margin:6px 0"></div>').join('') + '</div></div>';
     const res = await api('getCallingHistory', {page:1, pageSize:5000});
     if (!res) return;
-    AppData.history = res.data;
-    _lsSet('history', res.data);
-    _buildHistoryIndex(res.data);
+    _applyHistoryResponse(res);
     renderCollection(res.data);
 }
 
@@ -1643,26 +1766,23 @@ function renderCollection(records) {
 
 // ══════════════════════════════════════════════════════
 // CALL HISTORY
-// v16: fetches the same full window (5000 rows) used everywhere
-// else so the local cache is always one consistent dataset, and
-// only re-syncs in the background if the cache is older than 20 min.
+// v16: last 500 rows window, cached locally, 20-min background sync.
+// v17: shows "latest 500 of N total remarks" + 🕘 Old History lookup
+//      (one bill / one party only — full sheet is never sent to the app).
 // ══════════════════════════════════════════════════════
 async function loadHistory(force) {
     if (!force && AppData.history) {
-        const ps = PAGE_SIZE.history;
-        renderHistoryRows(AppData.history.slice(0,ps), { page:1, pageSize:ps, total:AppData.history.length, totalPages:Math.ceil(AppData.history.length/ps) });
+        renderHistoryView(AppState.historyPage || 1);
         if (!_lsFresh('history')) _bgRefreshHistory();
         return;
     }
+    if (force) { AppState.oldHist = null; const oi = document.getElementById('old-hist-q'); if (oi) oi.value = ''; }
     document.getElementById('tbl-history').innerHTML = Array(5).fill('<tr><td colspan="10"><div class="sk sk-row"></div></td></tr>').join('');
     const res = await api('getCallingHistory', { page:1, pageSize:5000 });
     if (!res) return;
-    AppData.history = res.data;
-    _lsSet('history', res.data);
+    _applyHistoryResponse(res);
     AppState.historyPage = 1;
-    _buildHistoryIndex(res.data);
-    const ps = PAGE_SIZE.history;
-    renderHistoryRows(res.data.slice(0,ps), { page:1, pageSize:ps, total:res.data.length, totalPages:Math.ceil(res.data.length/ps) });
+    renderHistoryView(1);
 }
 
 async function _bgRefreshHistory() {
@@ -1670,12 +1790,64 @@ async function _bgRefreshHistory() {
     const res = await api('getCallingHistory', { page:1, pageSize:5000 }, null, true);
     _hideSwrBadge('history-swr-badge');
     if (res) {
-        AppData.history = res.data; _buildHistoryIndex(res.data); _lsSet('history', res.data);
-        if (AppState.currentPage === 'history') {
-            const ps = PAGE_SIZE.history, pg = AppState.historyPage, start = (pg-1)*ps;
-            renderHistoryRows(res.data.slice(start,start+ps), { page:pg, pageSize:ps, total:res.data.length, totalPages:Math.ceil(res.data.length/ps) });
-        }
+        _applyHistoryResponse(res);
+        if (AppState.currentPage === 'history') renderHistoryView(AppState.historyPage);
     }
+}
+
+// v17: renders whichever dataset is active (recent 500 or old-history
+// lookup), with the search box applied, at the given page.
+function renderHistoryView(page) {
+    const base = AppState.oldHist ? AppState.oldHist.data : (AppData.history || []);
+    const q = AppState.historySearchQuery;
+    const data = q ? base.filter(r => matchQ(q, r['Customer Name'], r['Invoice No.'], r['Dealer Code'], r['Remarks'])) : base;
+    const ps = PAGE_SIZE.history;
+    const totalPages = Math.max(1, Math.ceil(data.length / ps));
+    const pg = Math.min(Math.max(1, page || 1), totalPages);
+    AppState.historyPage = pg;
+    const start = (pg-1)*ps;
+    renderHistoryRows(data.slice(start, start+ps), { page:pg, pageSize:ps, total:data.length, totalPages:Math.ceil(data.length/ps) });
+    _updateHistoryInfo();
+}
+
+function _updateHistoryInfo() {
+    const info = document.getElementById('history-total-info');
+    const banner = document.getElementById('old-hist-banner');
+    if (info) {
+        const loaded = (AppData.history || []).length;
+        const total  = typeof AppData.historyTotal === 'number' ? Math.max(AppData.historyTotal, loaded) : null;
+        info.innerHTML = total !== null
+            ? `· Latest <strong>${loaded.toLocaleString('en-IN')}</strong> of <strong style="color:var(--text-primary)">${total.toLocaleString('en-IN')}</strong> total remarks`
+            : (loaded ? `· ${loaded.toLocaleString('en-IN')} remarks loaded` : '');
+    }
+    if (banner) {
+        if (AppState.oldHist) {
+            banner.innerHTML = `🕘 Old History — <span class="mono">${AppState.oldHist.label}</span> · ${AppState.oldHist.data.length} remarks (full sheet se)
+                <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exitOldHistory()">← Back to Recent</button>`;
+            banner.classList.add('show');
+        } else { banner.innerHTML = ''; banner.classList.remove('show'); }
+    }
+}
+
+async function loadOldHistoryTab() {
+    const input = document.getElementById('old-hist-q');
+    const q = (input.value || '').trim();
+    if (!q) { toast('Invoice No. ya Dealer Code daalo', 'error'); input.focus(); return; }
+    const btn = document.getElementById('btn-old-hist');
+    btn.disabled = true; btn.innerHTML = '<span class="btn-spinner" style="border-color:rgba(67,97,238,.3);border-top-color:var(--blue)"></span> Loading...';
+    const res = await api('getOldHistory', { q });
+    btn.disabled = false; btn.innerHTML = '🕘 Old History';
+    if (!res) return;
+    AppState.oldHist = { label: q, data: res.data || [] };
+    AppState.historySearchQuery = '';
+    renderHistoryView(1);
+    toast(res.data.length ? `${res.data.length} remarks mile — ${q}` : `${q} ke liye koi remark nahi mila`, res.data.length ? 'success' : 'info');
+}
+
+function exitOldHistory() {
+    AppState.oldHist = null;
+    const input = document.getElementById('old-hist-q'); if (input) input.value = '';
+    renderHistoryView(1);
 }
 
 function renderHistoryRows(records, pagination) {
@@ -1696,9 +1868,7 @@ function renderHistoryRows(records, pagination) {
       <td style="font-size:12px">${r['Adjustment Remarks']||'—'}</td>
     </tr>`).join('');
     renderPagination('history-pagination', pagination, pg => {
-        AppState.historyPage = pg;
-        const data = AppData.history || [], ps = PAGE_SIZE.history, start = (pg-1)*ps;
-        renderHistoryRows(data.slice(start,start+ps), { page:pg, pageSize:ps, total:data.length, totalPages:Math.ceil(data.length/ps) });
+        renderHistoryView(pg);
         window.scrollTo({ top:0, behavior:'smooth' });
     });
 }
@@ -1745,8 +1915,8 @@ async function submitAddInvoice() {
     const res = await api('addInvoice', p);
     hideLoader();
     if (!res) return;
-    AppData.dashboard = null; AppData.today = null; AppData.activeAll = null;
-    ['dashboard','today','active'].forEach(_lsInvalidate);
+    AppData.dashboard = null; AppData.today = null; AppData.activeAll = null; AppData.upcoming = null;
+    ['dashboard','today','active','upcoming'].forEach(_lsInvalidate);
     toast(res.message, 'success');
     closeModal('modal-add');
     if (AppState.currentPage === 'dashboard') loadDashboard(true);
@@ -1813,10 +1983,11 @@ async function submitLogCall() {
         _lsSet('active', AppData.activeAll);
     }
 
-    if (AppState.currentPage === 'today' && AppData.today) {
-        _updateCardInPlace(invoiceNo, p);
-    }
-    if (AppData.today) _lsSet('today', AppData.today);
+    // v17: update Today + Upcoming data from ANY page, then refresh card in place
+    _applyCallToTodayData(invoiceNo, p.dealerCode, p);
+    if (AppState.currentPage === 'today') _updateCardInPlace(invoiceNo, p.dealerCode, p);
+    if (AppData.today)    _lsSet('today', AppData.today);
+    if (AppData.upcoming) _lsSet('upcoming', AppData.upcoming);
 
     const newEntry = {
         'Timestamp':          new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
@@ -1831,6 +2002,12 @@ async function submitLogCall() {
         'Adjustment Remarks': p.adjustmentRemarks,
     };
     if (AppData.history) { AppData.history.unshift(newEntry); _lsSet('history', AppData.history); }
+    if (typeof AppData.historyTotal === 'number') { AppData.historyTotal++; _lsSet('history_total', AppData.historyTotal); }
+    // v17: if old-history view of this bill/party is open, show the new entry there too
+    if (AppState.oldHist) {
+        const lbl = AppState.oldHist.label.toLowerCase();
+        if (lbl === String(invoiceNo).toLowerCase() || lbl === String(p.dealerCode).toLowerCase()) AppState.oldHist.data.unshift(newEntry);
+    }
     _indexNewCallEntry(newEntry);
     AppData.dashboard = null;
     _lsInvalidate('dashboard'); // totals changed — force a fresh pull next visit
@@ -1848,8 +2025,7 @@ async function submitLogCall() {
         toast('✅ Call logged successfully!', 'success');
         if (AppState.currentPage === 'dashboard') loadDashboard(true);
         else if (AppState.currentPage === 'history') {
-            const ps = PAGE_SIZE.history;
-            if (AppData.history) renderHistoryRows(AppData.history.slice(0,ps), { page:1, pageSize:ps, total:AppData.history.length, totalPages:Math.ceil(AppData.history.length/ps) });
+            if (AppData.history) renderHistoryView(1);
         } else if (AppState.currentPage === 'collection') {
             if (AppData.history) renderCollection(AppData.history);
         }
@@ -1870,9 +2046,10 @@ async function submitLogCall() {
             if (arr && arr.length) arr.shift();
         }
         toast('⚠️ Connection slow — confirming actual status...', 'info');
-        AppData.dashboard = null; AppData.activeAll = null; AppData.today = null; AppData.history = null;
+        AppData.dashboard = null; AppData.activeAll = null; AppData.today = null; AppData.history = null; AppData.upcoming = null; AppData.historyTotal = null;
+        if (AppState.oldHist) AppState.oldHist = null;
         AppIndex.invoiceHistory = null; AppIndex.dealerHistory = null; AppIndex.built = false;
-        ['dashboard','active','today','history'].forEach(_lsInvalidate);
+        LS_KEYS.forEach(_lsInvalidate);
         if (AppState.currentPage === 'active')     await loadActive(true);
         else if (AppState.currentPage === 'today') await loadToday(true);
         else if (AppState.currentPage === 'history')    await loadHistory(true);
@@ -1898,9 +2075,10 @@ async function globalSearch(val) {
         applyActiveFilter();
         return;
     }
-    if (AppState.currentPage === 'today' && AppData.today) {
-        const filteredData = q ? AppData.today.filter(r => matchQ(q,r['Customer Name'],r['Invoice No.'],r['Dealer Code'],r['Dealer Ph. No.'])) : AppData.today;
-        renderToday(filteredData); return;
+    if (AppState.currentPage === 'today' && (AppData.today || AppData.upcoming)) {
+        // v17: search works together with tab + priority chip filters
+        AppState.todaySearchQuery = q;
+        renderToday(); return;
     }
     if (AppState.currentPage === 'collection' && AppData.history) {
         const payments = AppData.history.filter(r => (parseFloat(r['Amount Received'])||0) > 0);
@@ -1910,10 +2088,9 @@ async function globalSearch(val) {
         renderCollection(fakeAll);
         return;
     }
-    if (AppState.currentPage === 'history' && AppData.history) {
-        const filtered = q ? AppData.history.filter(r => matchQ(q,r['Customer Name'],r['Invoice No.'],r['Dealer Code'],r['Remarks'])) : AppData.history;
-        const ps = PAGE_SIZE.history;
-        renderHistoryRows(filtered.slice(0,ps), { page:1,pageSize:ps,total:filtered.length,totalPages:Math.ceil(filtered.length/ps) });
+    if (AppState.currentPage === 'history' && (AppData.history || AppState.oldHist)) {
+        AppState.historySearchQuery = q;
+        renderHistoryView(1);
         return;
     }
     if (q.length < 2) { if (AppState.currentPage === 'search') nav('dashboard'); return; }
@@ -1965,10 +2142,17 @@ function downloadActiveExcel() {
 
 // ══════════════════════════════════════════════════════
 // INVOICE REMARKS MODAL
+// v17: shows recent (last-500 window) remarks instantly, plus buttons
+// to load the FULL history of just this bill, or this party's bills.
 // ══════════════════════════════════════════════════════
+let _remarksToken = 0;
+
 async function openRemarksModal(invoiceNo, customerName, dealerCode, balance) {
+    const token = ++_remarksToken;
+    AppState.remarksCtx = { invoiceNo, customerName, dealerCode, balance, token };
     document.getElementById('remarks-modal-name').textContent = customerName + ' (' + dealerCode + ')';
     document.getElementById('remarks-modal-meta').textContent = 'Invoice: ' + invoiceNo + '  ·  Balance: ' + fmt(balance);
+    _renderRemarksOldBar('recent');
     openModal('modal-remarks');
     if (AppIndex.built && AppIndex.invoiceHistory) {
         const compKey = dealerCode + '||' + invoiceNo;
@@ -1983,8 +2167,9 @@ async function openRemarksModal(invoiceNo, customerName, dealerCode, balance) {
     document.getElementById('remarks-modal-timeline').innerHTML = `<div class="empty-state"><div class="spinner" style="width:24px;height:24px;border-width:2px"></div><p style="margin-top:8px">Loading history...</p></div>`;
     document.getElementById('remarks-modal-stats').innerHTML = '';
     const res = await api('getCallingHistory', { page:1, pageSize:5000 }, null, true);
+    if (token !== _remarksToken) return;
     if (res) {
-        AppData.history = res.data; _buildHistoryIndex(res.data); _lsSet('history', res.data);
+        _applyHistoryResponse(res);
         const compKey = dealerCode + '||' + invoiceNo;
         const records = AppIndex.invoiceHistory.get(compKey) || [];
         _renderRemarksModalContent(records, balance);
@@ -1993,22 +2178,63 @@ async function openRemarksModal(invoiceNo, customerName, dealerCode, balance) {
     }
 }
 
-function _renderRemarksModalContent(records, balance) {
+// state: 'recent' | 'bill' | 'party' | 'loading-bill' | 'loading-party'
+function _renderRemarksOldBar(state) {
+    const bar = document.getElementById('remarks-modal-oldbar');
+    if (!bar) return;
+    const billBtn  = `<button class="btn btn-outline btn-sm" onclick="loadOldRemarks('bill')">🕘 Is Bill ki Puri History</button>`;
+    const partyBtn = `<button class="btn btn-ghost btn-sm" onclick="loadOldRemarks('party')">👤 Party ki Sabhi Bills</button>`;
+    const recentBtn = `<button class="btn btn-ghost btn-sm" onclick="showRecentRemarks()">← Recent</button>`;
+    const spin = '<span class="btn-spinner" style="border-color:rgba(67,97,238,.3);border-top-color:var(--blue)"></span>';
+    if (state === 'recent') {
+        const limit = (AppData.history || []).length || 500;
+        bar.innerHTML = `<span style="flex:1;min-width:200px">ℹ️ Latest ${limit} system remarks me se dikh raha hai. Purani remarks chahiye to load karo:</span>${billBtn}${partyBtn}`;
+    } else if (state === 'loading-bill' || state === 'loading-party') {
+        bar.innerHTML = `${spin}<span>${state === 'loading-bill' ? 'Is bill' : 'Is party'} ki puri history load ho rahi hai...</span>`;
+    } else if (state === 'bill') {
+        bar.innerHTML = `<span style="flex:1;min-width:200px;color:var(--green);font-weight:600">✅ Is bill ki puri history (full sheet se)</span>${partyBtn}${recentBtn}`;
+    } else if (state === 'party') {
+        bar.innerHTML = `<span style="flex:1;min-width:200px;color:var(--purple);font-weight:600">👤 Party ki sabhi bills ki history (full sheet se)</span>${billBtn}${recentBtn}`;
+    }
+}
+
+function showRecentRemarks() {
+    const c = AppState.remarksCtx; if (!c) return;
+    openRemarksModal(c.invoiceNo, c.customerName, c.dealerCode, c.balance);
+}
+
+async function loadOldRemarks(mode) {
+    const c = AppState.remarksCtx; if (!c) return;
+    const token = c.token;
+    _renderRemarksOldBar('loading-' + mode);
+    const payload = mode === 'bill' ? { dealerCode: c.dealerCode, invoiceNo: c.invoiceNo } : { dealerCode: c.dealerCode };
+    const res = await api('getOldHistory', payload);
+    if (!AppState.remarksCtx || AppState.remarksCtx.token !== token) return; // modal changed meanwhile
+    if (!res) { _renderRemarksOldBar('recent'); return; }
+    _renderRemarksModalContent(res.data || [], c.balance, { party: mode === 'party' });
+    _renderRemarksOldBar(mode);
+}
+
+function _renderRemarksModalContent(records, balance, opts) {
+    opts = opts || {};
     const totalCalls    = records.length;
     const totalReceived = records.reduce((s,h)=>s+(parseFloat(h['Amount Received'])||0),0);
     const totalAdj      = records.reduce((s,h)=>s+(parseFloat(h['Adjustment Amount'])||0),0);
+    const lastStat = opts.party
+        ? ['🧾 Bills Called', new Set(records.map(h => h['Invoice No.'])).size, 'var(--purple)']
+        : ['💳 Current Balance', fmt(balance), 'var(--red)'];
     document.getElementById('remarks-modal-stats').innerHTML = [
         ['📞 Total Calls',    totalCalls,          'var(--blue)'],
         ['💰 Total Received', fmt(totalReceived),   'var(--green)'],
         ['📋 Adjustments',    fmt(totalAdj),        'var(--orange)'],
-        ['💳 Current Balance',fmt(balance),         'var(--red)'],
+        lastStat,
     ].map(([lbl,val,color]) => `
         <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;flex:1;min-width:110px">
             <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">${lbl}</div>
             <div style="font-size:16px;font-weight:800;color:${color};font-family:'JetBrains Mono'">${val}</div>
         </div>`).join('');
     const timeline = document.getElementById('remarks-modal-timeline');
-    if (!records.length) { timeline.innerHTML = '<div class="empty-state"><span class="icon">📋</span><p>Is invoice par koi call log nahi hai abhi tak</p></div>'; return; }
+    if (!records.length) { timeline.innerHTML = `<div class="empty-state"><span class="icon">📋</span><p>${opts.party ? 'Is party par koi call log nahi hai' : 'Is invoice par koi call log nahi hai abhi tak'}</p></div>`; return; }
     timeline.innerHTML = records.map(h => {
         const amt = parseFloat(h['Amount Received'])||0;
         const adj = parseFloat(h['Adjustment Amount'])||0;
@@ -2017,7 +2243,7 @@ function _renderRemarksModalContent(records, balance) {
             <div class="timeline-dot" style="background:${dotColor}"></div>
             <div class="timeline-meta" style="width:100%">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-                    <span style="font-size:12px;font-weight:700;color:var(--text-primary)">${h['Timestamp']||'—'}</span>
+                    <span style="font-size:12px;font-weight:700;color:var(--text-primary)">${h['Timestamp']||'—'}${opts.party?` &nbsp;<span class="mono" style="font-size:11px">📄 ${h['Invoice No.']||'—'}</span>`:''}</span>
                     <div style="display:flex;gap:8px;flex-shrink:0">
                         ${amt>0?`<span style="font-family:'JetBrains Mono';font-size:13px;font-weight:700;color:var(--green)">+${fmt(amt)}</span>`:''}
                         ${adj>0?`<span style="font-family:'JetBrains Mono';font-size:12px;color:var(--orange)">ADJ: ${fmt(adj)}</span>`:''}
